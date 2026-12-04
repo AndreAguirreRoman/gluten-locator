@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { dbStatus } from './db.js';
+import productsRouter from './routes/products.js';
 
 const app = express();
 app.use(cors());
@@ -10,7 +11,8 @@ app.get('/health', (req, res) => {
   res.json({ ok: true, db: dbStatus(), time: new Date().toISOString() });
 });
 
-// Routes get added here: /products, /recipes, /stores, /sightings, /auth
+app.use('/products', productsRouter);
+// Coming next: /recipes, /stores, /sightings, /auth
 
 app.use((req, res) => res.status(404).json({ error: 'Not found' }));
 app.use((err, req, res, next) => {

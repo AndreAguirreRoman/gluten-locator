@@ -7,3 +7,6 @@ dist/
 *.log
 .DS_Store
 .server/.env
+
+# Large datasets (USDA bulk files, batch results)
+data/
