@@ -1,9 +1,49 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View, Text, ScrollView, ActivityIndicator, Pressable, StyleSheet, Image } from 'react-native';
-import { useLocalSearchParams, router } from 'expo-router';
+import { useLocalSearchParams, router, useFocusEffect } from 'expo-router';
 import VerdictBanner from '../../components/VerdictBanner';
-import { getProduct } from '../../lib/api';
+import LabelPhotoButton from '../../components/LabelPhotoButton';
+import { getProduct, getWhereToBuy } from '../../lib/api';
 import { verdictFor } from '../../lib/verdicts';
+import { useAuth, ensureLoggedIn } from '../../lib/auth';
+import { useCurrentLocation, formatKm, timeAgo } from '../../lib/location';
+
+function WhereToBuy({ product }) {
+  const { user } = useAuth();
+  const loc = useCurrentLocation();
+  const [stores, setStores] = useState(null);
+
+  // Reload when coming back from "I saw it at a store" so the new report shows up.
+  useFocusEffect(useCallback(() => {
+    if (loc.loading && !loc.coords) return;
+    getWhereToBuy(product.barcode, loc.coords).then(({ stores }) => setStores(stores)).catch(() => setStores([]));
+  }, [product.barcode, loc.coords, loc.loading]));
+
+  return (
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>Where to buy</Text>
+      {stores === null ? <ActivityIndicator /> : null}
+      {stores?.length === 0 ? <Text style={styles.body}>Nobody has reported this product at a store yet.</Text> : null}
+      {stores?.slice(0, 5).map((s) => (
+        <Pressable key={s.store._id} onPress={() => router.push(`/store/${s.store._id}`)} style={styles.storeRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.storeName}>{s.store.name}</Text>
+            <Text style={styles.small}>
+              {[s.distanceKm != null ? formatKm(s.distanceKm) : s.store.city, `seen ${timeAgo(s.lastSeen)}`, s.note].filter(Boolean).join(' · ')}
+            </Text>
+          </View>
+          {s.lastPrice != null ? <Text style={styles.body}>${s.lastPrice.toFixed(2)}</Text> : null}
+        </Pressable>
+      ))}
+      <Pressable
+        style={[styles.button, styles.secondary, { marginTop: 6 }]}
+        onPress={() => ensureLoggedIn(user) && router.push({ pathname: '/sighting/new', params: { barcode: product.barcode, name: product.name } })}
+      >
+        <Text style={[styles.buttonText, { color: '#2E7D32' }]}>I saw it at a store</Text>
+      </Pressable>
+    </View>
+  );
+}
 
 export default function ProductScreen() {
   const { barcode } = useLocalSearchParams();
@@ -33,8 +73,9 @@ export default function ProductScreen() {
         {notFound && <VerdictBanner status="unknown" />}
         <Text style={styles.title}>{notFound ? 'Product not found' : 'Something went wrong'}</Text>
         <Text style={styles.muted}>
-          {notFound ? `We couldn't find ${barcode} in USDA or Open Food Facts. Check the label yourself.` : state.error.message}
+          {notFound ? `We couldn't find ${barcode} in USDA or Open Food Facts. Take a photo of the ingredient list and we'll check it — it will be saved for everyone.` : state.error.message}
         </Text>
+        {notFound ? <LabelPhotoButton barcode={barcode} onDone={(product) => setState({ product })} /> : null}
         <View style={styles.actions}>
           {!notFound && (
             <Pressable style={styles.button} onPress={load}><Text style={styles.buttonText}>Try again</Text></Pressable>
@@ -83,8 +124,14 @@ export default function ProductScreen() {
         </View>
       ) : null}
 
+      {p.glutenStatus === 'unknown' && !p.ingredientsText && !p.ingredients?.length ? (
+        <LabelPhotoButton barcode={p.barcode} onDone={(product) => setState({ product })} />
+      ) : null}
+
+      <WhereToBuy product={p} />
+
       <Text style={styles.small}>
-        Source: {p.dataSource === 'off' ? 'Open Food Facts' : 'USDA FoodData Central'} · verdict by {p.statusSource === 'ai' ? 'rules + AI' : 'rules'}
+        Source: {p.dataSource === 'off' ? 'Open Food Facts' : p.dataSource === 'user' ? 'photo of the label' : 'USDA FoodData Central'} · verdict by {p.statusSource === 'ai' ? 'rules + AI' : 'rules'}
         {p.cached ? ' · cached' : ''}
       </Text>
       <Text style={styles.disclaimer}>{p.disclaimer}</Text>
@@ -113,4 +160,6 @@ const styles = StyleSheet.create({
   button: { backgroundColor: '#2E7D32', borderRadius: 12, padding: 14, alignItems: 'center' },
   secondary: { backgroundColor: '#fff', borderWidth: 2, borderColor: '#2E7D32' },
   buttonText: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  storeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#ddd' },
+  storeName: { fontSize: 16, fontWeight: '600', color: '#111' },
 });

@@ -1,7 +1,12 @@
 import { Router } from 'express';
 import { Product } from '../models/index.js';
 import { lookupBarcode, normalizeBarcode } from '../services/productSources.js';
-import { classifyIngredients } from '../services/glutenRules.js';
+import { classifyIngredients, parseIngredients } from '../services/glutenRules.js';
+import { whereToBuy } from './sightings.js';
+import { requireAuth } from '../lib/auth.js';
+import { httpError } from '../lib/http.js';
+import { readLabel, judgeLabel } from '../services/labelReader.js';
+import { takeLabelQuota } from '../services/quota.js';
 
 const router = Router();
 const STALE_AFTER_MS = 30 * 24 * 60 * 60 * 1000; // re-check products after 30 days
@@ -16,14 +21,68 @@ const toResponse = (p, cached) => ({
   reasons: p.reasons ?? [],
   aiReason: p.ai?.reason,
   category: p.category,
-  ingredients: p.ingredients,
+  ingredients: p.ingredients ?? parseIngredients(p.ingredientsText),
   allergenWarnings: p.allergenWarnings,
   imageUrl: p.imageUrl,
   dataSource: p.dataSource,
+  glutenFreeClaim: p.glutenFreeClaim,
   lastChecked: p.lastChecked,
   cached,
   disclaimer: 'A helper, not medical advice. Always double-check the package.',
 });
+
+// POST /products/:barcode/label { imageBase64, mediaType? }  (logged in)
+// For products we couldn't find (or found without ingredients): read a photo of the label and save a verdict.
+const MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+router.post('/:barcode/label', requireAuth, async (req, res) => {
+  const raw = String(req.params.barcode).trim();
+  if (!/^\d{8,14}$/.test(raw)) throw httpError(400, 'Barcode must be 8–14 digits');
+  const barcode = normalizeBarcode(raw);
+  const image = typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64.replace(/^data:[^,]+,/, '') : '';
+  const mediaType = MEDIA_TYPES.includes(req.body?.mediaType) ? req.body.mediaType : 'image/jpeg';
+  if (image.length < 1000) throw httpError(400, 'Send a photo of the ingredient label');
+  if (image.length > 7_000_000) throw httpError(413, 'Photo is too large. Try again with the label filling the frame.');
+
+  const existing = await Product.findOne({ barcode }).lean();
+  if (existing && existing.dataSource !== 'user' && existing.glutenStatus !== 'unknown') {
+    throw httpError(409, 'This product already has an ingredient list.');
+  }
+
+  // Max LABEL_PHOTOS_PER_USER_PER_DAY photos each (default 20). A blurry photo still uses one, since the AI read it;
+  // if the AI itself failed, the photo is given back.
+  const quota = await takeLabelQuota(req.user.id);
+  let label, verdict;
+  try {
+    label = await readLabel(image, mediaType);
+    if (!label.readable) {
+      throw httpError(422, "Couldn't read the whole ingredient list. Get closer, avoid glare, and fit the full list in the photo.", { details: { labelPhotosLeft: quota.left } });
+    }
+    verdict = await judgeLabel(label);
+  } catch (err) {
+    if (!err.status || err.status >= 500) await quota.refund();
+    throw err;
+  }
+  const saved = await Product.findOneAndUpdate(
+    { barcode },
+    {
+      barcode,
+      name: label.productName || existing?.name || 'Product added from a label photo',
+      brand: label.brand || existing?.brand,
+      ingredientsText: label.ingredientsText,
+      allergenWarnings: label.allergenStatements,
+      ...verdict,
+      glutenFreeClaim: label.glutenFreeClaim,
+      dataSource: 'user',
+      addedBy: req.user.id,
+      lastChecked: new Date(),
+    },
+    { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+  ).lean();
+  res.status(201).json({ ...toResponse(saved, false), labelPhotosLeft: quota.left });
+});
+
+// GET /products/:barcode/stores  → where this product has been seen
+router.get('/:barcode/stores', whereToBuy);
 
 // GET /products/:barcode  → scan lookup
 router.get('/:barcode', async (req, res, next) => {
@@ -55,7 +114,6 @@ router.get('/:barcode', async (req, res, next) => {
         name: found.name,
         brand: found.brand,
         ingredientsText: found.ingredientsText,
-        ingredients: verdict.ingredients,
         allergenWarnings: found.warnings,
         glutenStatus: verdict.glutenStatus,
         statusSource: 'rules',

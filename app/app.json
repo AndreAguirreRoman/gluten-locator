@@ -19,7 +19,10 @@
     "web": { "favicon": "./assets/favicon.png" },
     "plugins": [
       "expo-router",
-      ["expo-camera", { "cameraPermission": "Gluten-Free Locator uses the camera to scan product barcodes.", "barcodeScannerEnabled": true }]
+      ["expo-camera", { "cameraPermission": "Gluten-Free Locator uses the camera to scan product barcodes.", "barcodeScannerEnabled": true }],
+      ["expo-location", { "locationWhenInUsePermission": "Gluten-Free Locator uses your location to show nearby stores and to place stores you add." }],
+      "expo-secure-store",
+      ["expo-image-picker", { "cameraPermission": "Gluten-Free Locator uses the camera to photograph ingredient labels.", "photosPermission": false, "microphonePermission": false }]
     ]
   }
 }

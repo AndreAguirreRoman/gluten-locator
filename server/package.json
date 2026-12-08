@@ -13,7 +13,10 @@
     "batch:prepare": "node --max-old-space-size=3000 scripts/batch-prepare.js ../data/FoodData_Central_branded_food_json_2026-10-29.json",
     "batch:submit": "node scripts/batch-submit.js",
     "batch:collect": "node scripts/batch-collect.js",
-    "import": "node --max-old-space-size=3000 scripts/import-products.js"
+    "batch:overrides": "node scripts/batch-overrides.js",
+    "import": "node --max-old-space-size=3000 scripts/import-products.js",
+    "seed:recipes": "node scripts/seed-recipes.js",
+    "smoke:api": "node scripts/api-smoke-test.js"
   },
   "engines": {
     "node": ">=20"
@@ -23,6 +26,7 @@
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.13.2"
   },
   "devDependencies": {

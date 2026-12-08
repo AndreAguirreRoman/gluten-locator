@@ -20,6 +20,10 @@ const recipeSchema = new mongoose.Schema(
     tags: [{ type: String, lowercase: true }],
     source: { type: String, enum: ['seed', 'user'], default: 'user' },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
+    glutenCheck: {                                   // rules engine run over the ingredient list when saved
+      status: { type: String, enum: ['gluten', 'possible_contamination', 'unknown', 'gluten_free'] },
+      flagged: [{ type: String }],
+    },
   },
   { timestamps: true }
 );

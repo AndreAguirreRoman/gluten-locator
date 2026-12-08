@@ -9,6 +9,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: 'Scan', tabBarIcon: icon('barcode-outline') }} />
       <Tabs.Screen name="recipes" options={{ title: 'Recipes', tabBarIcon: icon('restaurant-outline') }} />
       <Tabs.Screen name="stores" options={{ title: 'Stores', tabBarIcon: icon('map-outline') }} />
+      <Tabs.Screen name="account" options={{ title: 'Me', tabBarIcon: icon('person-circle-outline') }} />
     </Tabs>
   );
 }

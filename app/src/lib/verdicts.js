@@ -7,3 +7,9 @@ export const VERDICTS = {
 };
 
 export const verdictFor = (status) => VERDICTS[status] ?? VERDICTS.unknown;
+
+// Bakery / restaurant items reported by customers. Deliberately NOT green: nobody has verified them.
+export const CUSTOMER_STATUSES = {
+  customer_reported: { label: 'Customers report gluten-free · not verified', color: '#1565C0', bg: '#E3F2FD', icon: 'people' },
+  disputed: { label: 'Reported gluten-free, but people raised concerns', color: '#E65100', bg: '#FFF3E0', icon: 'warning' },
+};

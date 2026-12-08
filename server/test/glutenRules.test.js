@@ -69,7 +69,7 @@ test('a warning line alone is not treated as an ingredient list', () => {
 test('real-world false alarms from the USDA spot check', () => {
   for (const t of [
     'Rice, tamari soy sauce (water, soybeans, salt), sesame',
-    'Noodles, wheat-free soy sauce, garlic',
+    'Rice noodles, wheat-free soy sauce, garlic',
     'Chicken, breaded with organic brown rice breadcrumbs',
     'Corn malt extract, sugar, eggs',
     'Hydrolyzed corn gluten, salt, spices',
@@ -91,4 +91,25 @@ test('real gluten in a "gluten-free" product is still caught', () => {
   assert.equal(status('Corn starch, malt, salt', { labeledGlutenFree: true }), 'gluten');
   assert.equal(status('Rice, organic wheat syrup, sesame'), 'gluten');
   assert.equal(status('Enriched flour (niacin, iron), sugar'), 'gluten');
+});
+
+test('pasta and noodles are wheat unless another base is named', () => {
+  for (const t of ['Macaroni noodles, mayonnaise, celery', 'Cooked pasta, olive oil', 'Ramen, palm oil', 'Organic unbleached flour tortilla, beans', 'Penne, tomatoes'])
+    assert.equal(status(t), 'gluten', t);
+  for (const t of ['Rice noodles, soy', 'Chickpea pasta, olive oil', 'Brown rice macaroni, cheese', 'Konjac shirataki noodles, water',
+    'Spaghetti squash, butter', 'Pasta sauce (tomatoes), basil', 'Pasta filata cheese, salt', 'Bean thread noodle, water',
+    'Noodles (rice flour, water), salt', 'NOODLES: RICE FLOUR, WATER. SAUCE: TOMATO', 'Cassava and coconut flour tortilla'])
+    assert.notEqual(status(t), 'gluten', t);
+});
+
+test('plain flour with extra descriptive words is wheat', () => {
+  for (const t of ['Unbleached unbromated bread flour, water', 'Non-GMO unenriched flour*, salt', 'Unbleached & unbromated King Arthur flour', 'Unbleached non enriched cookie flour'])
+    assert.equal(status(t), 'gluten', t);
+  for (const t of ['Mustard flour, vinegar', 'Citrus flour, sugar', 'Soybean flour', 'Flaxseed flour'])
+    assert.notEqual(status(t), 'gluten', t);
+});
+
+test('pasta false alarms from the USDA impact check', () => {
+  for (const t of ['Pasteurized pepper pasta, salt', 'Pasta sauces, basil', 'Organic soybean spaghetti, water', 'Stir into cooked pasta or risotto'])
+    assert.notEqual(status(t), 'gluten', t);
 });

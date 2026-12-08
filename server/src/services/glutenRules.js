@@ -43,7 +43,33 @@ export function parseIngredients(text = '') {
     .filter((s) => s.length > 1);
 }
 
-function matchesGluten(item) {
+// Plain "flour" with any mix of descriptive words ("unbleached unbromated bread flour", "non-gmo unenriched flour*").
+const FLOUR_MODIFIERS = /\b(organic|enriched|unenriched|non|enriched|bleached|unbleached|bromated|unbromated|bromated|all|purpose|white|cake|pastry|bread|cookie|self|rising|hi|high|protein|natural|gmo|whole|grain|wholegrain|king|arthur|and|plain|soft|hard|fine|fortified|containing|niacin|iron|made|from)\b/g;
+const isPlainFlour = (item) => {
+  const words = item.replace(/[^a-z]+/g, ' ').replace(FLOUR_MODIFIERS, ' ').trim().split(/\s+/);
+  return words.length === 1 && words[0] === 'flour';
+};
+
+// Pasta and noodles are wheat unless the label names another base ("rice noodles", "chickpea pasta").
+const PASTA_WORDS = /\b(macaroni|pasta|noodles?|spaghetti|linguine|fettuccine|penne|rotini|rigatoni|ziti|fusilli|farfalle|lasagna|ravioli|tortellini|gnocchi|vermicelli|ramen|udon|soba|lo mein|chow mein|flour tortillas?)\b/;
+const NON_WHEAT_BASE = /\b(rice|corn|maize|chickpeas?|garbanzo|lentils?|beans?|peas?|edamame|quinoa|buckwheat|sorghum|millet|teff|amaranth|konjac|shirataki|kelp|zucchini|squash|cauliflower|hearts? of palm|palmini|potato|sweet potato|cassava|tapioca|yam|mung|glass|bean thread|cellophane|almond|coconut|soy|soybeans?|tofu|egg whites?|chicken|legumes?|gluten[- ]free|wheat[- ]free)\b/;
+// "pasta sauce", "ramen seasoning", "pasta filata" (a cheese), "tomato pasta" (tomato paste), headers like "noodle ingredients".
+const PASTA_NOT = /\b(sauces?|seasonings?|flavou?r(s|ed|ing)?|soup|broth|base|water|ingredients|filata|(tomato|pepper|chili|curry) pasta|spices?|stir|risotto)\b/;
+
+// True when the label spells out what the item is made of: "noodles (rice flour, water)" or "NOODLES: rice, water".
+// Then the sub-ingredients decide, not the word itself.
+function isDescribed(item, rawLower) {
+  const esc = item.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+  return new RegExp(esc + '\\s*[([{:]').test(rawLower);
+}
+
+function isUnqualifiedPasta(item, rawLower) {
+  return PASTA_WORDS.test(item) && !NON_WHEAT_BASE.test(item) && !PASTA_NOT.test(item) && !isDescribed(item, rawLower);
+}
+
+function matchesGluten(item, rawLower = '') {
+  if (isPlainFlour(item) && !isDescribed(item, rawLower)) return true;
+  if (isUnqualifiedPasta(item, rawLower)) return true;
   if (!GLUTEN_PATTERNS.some((re) => re.test(item))) return false;
   // "gluten-free oat flour" or "buckwheat flour": only safe if the gluten word itself is the safe one.
   const stripped = SAFE_OVERRIDES.reduce((s, re) => s.replace(new RegExp(re.source, 'g'), ' '), item);
@@ -58,6 +84,7 @@ function matchesGluten(item) {
  */
 export function classifyIngredients({ ingredientsText = '', warnings = [], labeledGlutenFree = false } = {}) {
   const ingredients = parseIngredients(ingredientsText);
+  const rawLower = (ingredientsText || '').toLowerCase();
   const flagged = new Set();
   const possible = new Set();
   const reasons = [];
@@ -66,7 +93,7 @@ export function classifyIngredients({ ingredientsText = '', warnings = [], label
 
   for (const item of ingredients) {
     if (isWarningLine(item)) continue; // handled as a warning below, not an ingredient
-    if (matchesGluten(item)) flagged.add(item);
+    if (matchesGluten(item, rawLower)) flagged.add(item);
     else if (POSSIBLE_PATTERNS.some((re) => re.test(item)) && !/gluten[- ]free/.test(item)) possible.add(item);
   }
 

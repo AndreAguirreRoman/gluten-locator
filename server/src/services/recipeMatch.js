@@ -1,0 +1,72 @@
+// "What can I make with what I have?" — ingredient normalization and the MongoDB aggregation that ranks recipes.
+import { classifyIngredients } from './glutenRules.js';
+
+// Always assumed to be in the kitchen, so they never count as "missing".
+export const STAPLES = ['salt', 'pepper', 'black pepper', 'water', 'olive oil', 'vegetable oil', 'oil', 'cooking spray'];
+
+const DROP_WORDS = /\b(organic|fresh|large|small|medium|chopped|diced|minced|sliced|ground|dried|frozen|canned|boneless|skinless|raw|cooked|whole|extra virgin|unsalted|salted|shredded|grated|plain)\b/g;
+const KEEP_S = /(ss|us|is|ous|cs)$/; // hummus, grass, molasses, swiss… stay as-is
+
+/** "Fresh Tomatoes" → "tomato", "Large eggs" → "egg", "Berries" → "berry". */
+export function normalizeItem(raw = '') {
+  let s = String(raw).toLowerCase().replace(/[^a-z\s'-]/g, ' ').replace(DROP_WORDS, ' ').replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  const words = s.split(' ');
+  let last = words.pop();
+  if (/ies$/.test(last) && last.length > 4) last = last.slice(0, -3) + 'y';
+  else if (/(oes|ches|shes|xes)$/.test(last)) last = last.slice(0, -2);
+  else if (/s$/.test(last) && !KEEP_S.test(last) && last.length > 3) last = last.slice(0, -1);
+  return [...words, last].join(' ');
+}
+
+export function normalizeHave(list = []) {
+  const arr = Array.isArray(list) ? list : String(list).split(',');
+  return [...new Set(arr.map(normalizeItem).filter(Boolean))].slice(0, 100);
+}
+
+/**
+ * Aggregation pipeline for POST /recipes/match.
+ * strict:   every required (non-optional, non-staple) ingredient is in `have`.
+ * flexible: at least one match; ranked by the share of required ingredients you have, then fewest missing.
+ */
+export function matchPipeline({ have, mode = 'flexible', limit = 30, staples = true }) {
+  const haveSet = [...new Set([...have, ...(staples ? STAPLES : [])])];
+  return [
+    // Index-backed prefilter: the multikey index on ingredients.item makes this fast.
+    { $match: { 'ingredients.item': { $in: have } } },
+    {
+      $addFields: {
+        required: {
+          $setDifference: [
+            { $map: { input: { $filter: { input: '$ingredients', cond: { $ne: ['$$this.optional', true] } } }, in: '$$this.item' } },
+            staples ? STAPLES : [],
+          ],
+        },
+      },
+    },
+    {
+      $addFields: {
+        matched: { $setIntersection: ['$required', haveSet] },
+        missing: { $setDifference: ['$required', haveSet] },
+      },
+    },
+    {
+      $addFields: {
+        matchCount: { $size: '$matched' },
+        requiredCount: { $size: '$required' },
+        missingCount: { $size: '$missing' },
+        score: { $cond: [{ $gt: [{ $size: '$required' }, 0] }, { $divide: [{ $size: '$matched' }, { $size: '$required' }] }, 1] },
+      },
+    },
+    { $match: mode === 'strict' ? { missingCount: 0 } : { matchCount: { $gte: 1 } } },
+    { $sort: { score: -1, missingCount: 1, prepMinutes: 1, title: 1 } },
+    { $limit: limit },
+    { $project: { title: 1, description: 1, prepMinutes: 1, tags: 1, source: 1, glutenCheck: 1, matched: 1, missing: 1, matchCount: 1, requiredCount: 1, score: 1 } },
+  ];
+}
+
+/** Runs the gluten rules over a recipe's ingredient names, so a user-added recipe can't silently include wheat. */
+export function checkRecipeGluten(ingredients = []) {
+  const v = classifyIngredients({ ingredientsText: ingredients.flatMap((i) => [i.item, i.name]).filter(Boolean).join(', ') });
+  return { status: v.glutenStatus, flagged: v.flaggedIngredients };
+}
