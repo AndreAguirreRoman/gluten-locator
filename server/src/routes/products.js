@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { Product } from '../models/index.js';
-import { lookupBarcode, normalizeBarcode } from '../services/productSources.js';
-import { classifyIngredients, parseIngredients } from '../services/glutenRules.js';
+import { lookupBarcode, normalizeBarcode, expandUpcE } from '../services/productSources.js';
+import { classifyIngredients, parseIngredients, moreCautious } from '../services/glutenRules.js';
 import { whereToBuy } from './sightings.js';
-import { requireAuth } from '../lib/auth.js';
+import { requireAuth, optionalAuth } from '../lib/auth.js';
+import { recordScan } from '../services/scanHistory.js';
 import { httpError } from '../lib/http.js';
 import { readLabel, judgeLabel } from '../services/labelReader.js';
 import { takeLabelQuota } from '../services/quota.js';
@@ -85,26 +86,35 @@ router.post('/:barcode/label', requireAuth, async (req, res) => {
 router.get('/:barcode/stores', whereToBuy);
 
 // GET /products/:barcode  → scan lookup
-router.get('/:barcode', async (req, res, next) => {
+router.get('/:barcode', optionalAuth, async (req, res, next) => {
   try {
     const raw = String(req.params.barcode).trim();
     if (!/^\d{8,14}$/.test(raw)) return res.status(400).json({ error: 'Barcode must be 8–14 digits' });
-    const barcode = normalizeBarcode(raw);
+    // Short UPC-E codes (soda cans, gum) are stored by USDA in their long UPC-A form.
+    const upcA = raw.length === 8 ? expandUpcE(raw) : null;
+    const full = upcA ?? raw;
+    const barcode = normalizeBarcode(full);
 
     // 1. Cache: serve from MongoDB if we checked it recently.
-    const existing = await Product.findOne({ barcode }).lean();
+    const existing = await Product.findOne({ barcode: { $in: [...new Set([barcode, normalizeBarcode(raw)])] } }).lean();
     const fresh = existing && Date.now() - new Date(existing.lastChecked).getTime() < STALE_AFTER_MS;
-    if (fresh || existing?.statusSource === 'user') return res.json(toResponse(existing, true));
+    if (fresh || existing?.statusSource === 'user') { recordScan(req.user?.id, existing); return res.json(toResponse(existing, true)); }
 
     // 2. Look it up (USDA → Open Food Facts). Use the raw code; sources expect the full UPC/EAN.
-    const found = await lookupBarcode(raw.padStart(12, '0'));
+    const found = await lookupBarcode(full.padStart(12, '0'));
     if (!found) {
-      if (existing) return res.json(toResponse(existing, true)); // stale beats nothing
+      if (existing) { recordScan(req.user?.id, existing); return res.json(toResponse(existing, true)); } // stale beats nothing
+      recordScan(req.user?.id, { barcode, glutenStatus: 'unknown' });
       return res.status(404).json({ barcode, found: false, glutenStatus: 'unknown', error: 'Product not found' });
     }
 
     // 3. Rules engine (the AI check gets added here later and can only make the verdict MORE cautious).
     const verdict = classifyIngredients(found);
+    // A stale product that had an AI check keeps it: the AI can only make the verdict more cautious.
+    if (existing?.ai?.verdict) {
+      const combined = moreCautious(verdict.glutenStatus, existing.ai.verdict);
+      if (combined !== verdict.glutenStatus) { verdict.glutenStatus = combined; verdict.reasons.unshift(existing.ai.reason); }
+    }
 
     // 4. Save to cache.
     const saved = await Product.findOneAndUpdate(
@@ -126,6 +136,7 @@ router.get('/:barcode', async (req, res, next) => {
       { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
     ).lean();
 
+    recordScan(req.user?.id, saved);
     res.json(toResponse(saved, false));
   } catch (err) {
     next(err);

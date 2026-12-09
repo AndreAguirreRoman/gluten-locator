@@ -2,16 +2,22 @@ import { useCallback, useState } from 'react';
 import { ScrollView, View, Text, ActivityIndicator } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useAuth } from '../../lib/auth';
-import { listRecipes, API_URL } from '../../lib/api';
+import { listRecipes, listScans, API_URL } from '../../lib/api';
+import ScanRow from '../../components/ScanRow';
 import { Button, Card, Empty, ErrorText, styles } from '../../components/ui';
 
 export default function AccountScreen() {
   const { user, ready, signOut } = useAuth();
   const [mine, setMine] = useState({ loading: false, recipes: [] });
+  const [history, setHistory] = useState({ loading: false, scans: [], total: 0 });
 
   useFocusEffect(useCallback(() => {
     if (!user) return;
     setMine((m) => ({ ...m, loading: true }));
+    setHistory((h) => ({ ...h, loading: true }));
+    listScans({ limit: 5 })
+      .then(({ scans, total }) => setHistory({ loading: false, scans, total }))
+      .catch((error) => setHistory({ loading: false, scans: [], total: 0, error }));
     listRecipes({ mine: 1 })
       .then(({ recipes }) => setMine({ loading: false, recipes }))
       .catch((error) => setMine({ loading: false, recipes: [], error }));
@@ -35,6 +41,19 @@ export default function AccountScreen() {
         <Text style={styles.title}>{user.name}</Text>
         <Text style={styles.small}>{user.email}{user.homeCity ? ` · ${user.homeCity}` : ''}</Text>
       </Card>
+
+      <Text style={styles.sectionTitle}>Recent scans</Text>
+      {history.loading && !history.scans.length ? <ActivityIndicator /> : null}
+      <ErrorText error={history.error} />
+      {!history.loading && !history.scans.length ? <Text style={styles.small}>Products you scan show up here.</Text> : null}
+      {history.scans.length ? (
+        <Card>
+          {history.scans.map((s) => <ScanRow key={s._id} scan={s} />)}
+          {history.total > history.scans.length ? (
+            <Button title={`See all ${history.total} scans`} variant="secondary" onPress={() => router.push('/history')} style={{ marginTop: 8 }} />
+          ) : null}
+        </Card>
+      ) : null}
 
       <Text style={styles.sectionTitle}>My recipes</Text>
       {mine.loading ? <ActivityIndicator /> : null}

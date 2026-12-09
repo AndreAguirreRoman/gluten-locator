@@ -66,7 +66,28 @@ export function matchPipeline({ have, mode = 'flexible', limit = 30, staples = t
 }
 
 /** Runs the gluten rules over a recipe's ingredient names, so a user-added recipe can't silently include wheat. */
+// Recipes list whole foods ("spaghetti", "puff pastry"), not label ingredients ("wheat flour"),
+// so they get a second list of foods that are normally made from wheat, barley or rye.
+const RECIPE_GLUTEN = /\b(bread|breads|bun|buns|rolls?|baguette|brioche|ciabatta|croissants?|bagels?|muffins?|pita|naan|chapati|roti|tortillas?|wraps?|crackers?|biscuits?|digestives?|cookies?|cake|sponge|pastry|pastries|filo|phyllo|pie crust|pizza dough|dough|pasta|spaghetti|macaroni|penne|fusilli|rigatoni|farfalle|fettuccine|linguine|tagliatelle|lasagne|lasagna|ravioli|tortellini|orzo|noodles?|udon|ramen|soba|dumplings?|wontons?|gyoza|beer|ale|lager|stout|stock cubes?|bouillon cubes?|gravy granules|worcestershire|croutons|stuffing|cornflakes|weetabix|granola|muesli|semolina)\b/;
+// Versions that are gluten-free by name.
+const RECIPE_SAFE = /\b(gluten[- ]free|rice (noodles?|paper|wraps?|crackers?|cakes?|vermicelli)|corn tortillas?|tortilla chips?|cornbread|rice flour|glass noodles|bean thread|kelp noodles|zucchini noodles|courgetti|shirataki|tapioca|potato bread)\b/;
+// Might be fine, might not: oats, generic stock/broth, curry pastes etc.
+const RECIPE_POSSIBLE = /\b(oats?|oatmeal|porridge|stock|broth|curry paste|miso|hoisin|teriyaki|oyster sauce|fish sauce|bbq sauce|barbecue sauce|sausages?|meatballs?|chorizo|black pudding|marzipan)\b/;
+
 export function checkRecipeGluten(ingredients = []) {
   const v = classifyIngredients({ ingredientsText: ingredients.flatMap((i) => [i.item, i.name]).filter(Boolean).join(', ') });
-  return { status: v.glutenStatus, flagged: v.flaggedIngredients };
+  const flagged = new Set(v.flaggedIngredients);
+  let status = v.glutenStatus;
+  const possible = [];
+  for (const i of ingredients) {
+    const text = `${i.item ?? ''} ${i.name ?? ''}`.toLowerCase();
+    if (RECIPE_SAFE.test(text)) continue;
+    if (RECIPE_GLUTEN.test(text)) { flagged.add(i.item); status = 'gluten'; }
+    else if (RECIPE_POSSIBLE.test(text)) possible.push(i.item);
+  }
+  if (status !== 'gluten' && possible.length) {
+    possible.forEach((p) => flagged.add(p));
+    if (status === 'gluten_free' || status === 'unknown') status = 'possible_contamination';
+  }
+  return { status, flagged: [...flagged] };
 }

@@ -20,6 +20,7 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="product/[barcode]" options={{ title: 'Result', presentation: 'modal' }} />
         <Stack.Screen name="login" options={{ title: 'Log in', presentation: 'modal' }} />
+        <Stack.Screen name="history" options={{ title: 'Scan history' }} />
         <Stack.Screen name="recipe/[id]" options={{ title: 'Recipe' }} />
         <Stack.Screen name="recipe/new" options={{ title: 'New recipe', presentation: 'modal' }} />
         <Stack.Screen name="store/[id]" options={{ title: 'Store' }} />

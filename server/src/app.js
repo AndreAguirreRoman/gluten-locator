@@ -7,6 +7,7 @@ import recipesRouter from './routes/recipes.js';
 import storesRouter from './routes/stores.js';
 import sightingsRouter from './routes/sightings.js';
 import offeringsRouter from './routes/offerings.js';
+import scansRouter from './routes/scans.js';
 
 const app = express();
 app.use(cors());
@@ -24,6 +25,7 @@ app.use('/recipes', recipesRouter);
 app.use('/stores', storesRouter);
 app.use('/sightings', sightingsRouter);
 app.use('/offerings', offeringsRouter);
+app.use('/scans', scansRouter);
 
 app.use((req, res) => res.status(404).json({ error: 'Not found' }));
 app.use((err, req, res, next) => {

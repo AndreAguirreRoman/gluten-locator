@@ -54,3 +54,13 @@ test('lookupBarcode: both down → 503 error; both empty → null', async () => 
   mockFetch((url) => url.includes('nal.usda.gov') ? json({ foods: [] }) : json({ status: 0 }));
   assert.equal(await lookupBarcode('012345678905'), null);
 });
+
+test('UPC-E codes expand to the UPC-A form USDA uses', async () => {
+  const { expandUpcE, upcCheckDigit } = await import('../src/services/productSources.js');
+  assert.equal(expandUpcE('04963406'), '049000006346'); // Coca-Cola 12 oz can
+  assert.equal(expandUpcE('01234505'), '012000003455'); // last digit 0-2 pattern
+  assert.equal(expandUpcE('04252614'), '042100005264'); // last digit 0-2 pattern
+  assert.equal(expandUpcE('04963407'), null);           // wrong check digit → not UPC-E (maybe EAN-8)
+  assert.equal(expandUpcE('96385074'), null);           // EAN-8 (number system 9)
+  assert.equal(upcCheckDigit('03600029145'), '2');
+});

@@ -43,7 +43,7 @@ router.get('/', optionalAuth, async (req, res) => {
   const recipes = await Recipe.find(filter, q ? { score: { $meta: 'textScore' } } : {})
     .sort(q ? { score: { $meta: 'textScore' } } : { source: 1, title: 1 })
     .limit(limit)
-    .select('title description prepMinutes tags source glutenCheck createdBy ingredients.item')
+    .select('title description prepMinutes tags source glutenCheck createdBy imageUrl ingredients.item')
     .lean();
   res.json({ recipes });
 });

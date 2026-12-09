@@ -80,3 +80,27 @@ export async function lookupBarcode(barcode) {
   }
   return null;
 }
+
+/**
+ * Expands an 8-digit UPC-E barcode (small packages: soda cans, gum, candy) to its 12-digit UPC-A form,
+ * which is how USDA stores it. Returns null if the code isn't a valid UPC-E.
+ */
+export function expandUpcE(code) {
+  const s = String(code);
+  if (!/^[01]\d{7}$/.test(s)) return null;
+  const ns = s[0], d = s.slice(1, 7), check = s[7];
+  const [d1, d2, d3, d4, d5, d6] = d;
+  let body;
+  if ('012'.includes(d6)) body = `${d1}${d2}${d6}0000${d3}${d4}${d5}`;
+  else if (d6 === '3') body = `${d1}${d2}${d3}00000${d4}${d5}`;
+  else if (d6 === '4') body = `${d1}${d2}${d3}${d4}00000${d5}`;
+  else body = `${d1}${d2}${d3}${d4}${d5}0000${d6}`;
+  const upcA = `${ns}${body}${check}`;
+  return upcCheckDigit(upcA.slice(0, 11)) === check ? upcA : null;
+}
+
+export function upcCheckDigit(first11) {
+  const digits = [...first11].map(Number);
+  const sum = digits.reduce((acc, n, i) => acc + n * (i % 2 === 0 ? 3 : 1), 0);
+  return String((10 - (sum % 10)) % 10);
+}

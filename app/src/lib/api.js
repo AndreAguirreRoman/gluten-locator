@@ -54,6 +54,11 @@ export const addLabelPhoto = (barcode, imageBase64, mediaType = 'image/jpeg') =>
   api('POST', `/products/${encodeURIComponent(barcode)}/label`, { body: { imageBase64, mediaType }, timeoutMs: 60000 });
 export const getWhereToBuy = (barcode, coords) => apiGet(`/products/${encodeURIComponent(barcode)}/stores${qs({ lat: coords?.latitude, lng: coords?.longitude })}`);
 
+// Scan history (logged-in users)
+export const listScans = (params = {}) => apiGet(`/scans${qs(params)}`);
+export const deleteScan = (id) => api('DELETE', `/scans/${id}`);
+export const clearScans = () => api('DELETE', '/scans');
+
 // Auth
 export const login = (email, password) => api('POST', '/auth/login', { body: { email, password } });
 export const register = (data) => api('POST', '/auth/register', { body: data });

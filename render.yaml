@@ -1,0 +1,31 @@
+# Render Blueprint: deploys the API in server/ as a web service.
+# Secrets are NOT stored here ("sync: false"): Render asks for them when you create the Blueprint.
+services:
+  - type: web
+    name: gluten-locator-api
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci --omit=dev
+    startCommand: node src/index.js
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: GOOGLE_PLACES_API_KEY
+        sync: false
+      - key: USDA_API_KEY
+        sync: false
+      - key: PLACES_CALLS_PER_DAY
+        value: "300"
+      - key: LABEL_PHOTOS_PER_USER_PER_DAY
+        value: "20"
+      - key: LABEL_PHOTOS_PER_DAY
+        value: "500"

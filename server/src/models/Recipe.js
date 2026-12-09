@@ -18,7 +18,10 @@ const recipeSchema = new mongoose.Schema(
     steps: [{ type: String }],
     prepMinutes: { type: Number, min: 0 },
     tags: [{ type: String, lowercase: true }],
-    source: { type: String, enum: ['seed', 'user'], default: 'user' },
+    source: { type: String, enum: ['seed', 'user', 'themealdb'], default: 'user' },
+    externalId: { type: String },                    // id in the source database (TheMealDB idMeal)
+    imageUrl: { type: String },
+    sourceUrl: { type: String },                     // original recipe page, for attribution
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
     glutenCheck: {                                   // rules engine run over the ingredient list when saved
       status: { type: String, enum: ['gluten', 'possible_contamination', 'unknown', 'gluten_free'] },
@@ -31,5 +34,6 @@ const recipeSchema = new mongoose.Schema(
 // Multikey index so "recipes that use rice" is fast.
 recipeSchema.index({ 'ingredients.item': 1 });
 recipeSchema.index({ title: 'text', tags: 'text' });
+recipeSchema.index({ source: 1, externalId: 1 }, { unique: true, partialFilterExpression: { externalId: { $exists: true } } });
 
 export default mongoose.model('Recipe', recipeSchema);

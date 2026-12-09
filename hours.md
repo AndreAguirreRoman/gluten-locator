@@ -12,5 +12,6 @@
 | Nov 26, 2026 | 3.0 | Filtered some data; worked with different models to decide which one to use |
 | Dec 2, 2026 | 2.0 | Researched BYU grant |
 | Dec 3, 2026 | 8.0 | Revised schedule and scope (4 verdict labels, database recipes, Claude Haiku for AI, pantry cut); set up MongoDB Atlas cluster and Express server with Mongoose models for 5 collections + DB smoke test (read/write, `$lookup`, geo query); built `GET /products/:barcode` (USDA → Open Food Facts fallback, MongoDB cache) and gluten rules engine with tests; analyzed USDA Branded Foods bulk file (433,947 products) and fixed rule false positives; built Haiku Message Batches pipeline (prepare/submit/collect/import) and ran two 200-item test batches to tune the prompt; submitted full Haiku batch (153,375 ingredient lists); built Expo app (Expo Router tabs, camera barcode scanner, verdict screen connected to the API) |
+| Dec 8, 2026 | 5.0 | Tested the app on iPhone with Expo Go and debugged it (Expo account sign-in, Node version, header/padding layout fix, ingredient cleanup); researched store-search options (Apple Maps vs. Google Places vs. Mapbox) and set up Google Places for store search; fixed UPC-E barcode lookup; added TheMealDB recipe import filtered by the gluten checker; added user scan history |
 
-**Total hours:** 19.0
+**Total hours:** 24.0

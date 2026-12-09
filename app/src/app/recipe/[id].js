@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, View, Text, ActivityIndicator, Alert } from 'react-native';
+import { ScrollView, View, Text, ActivityIndicator, Alert, Image, Linking } from 'react-native';
 import { useLocalSearchParams, router, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { getRecipe, deleteRecipe } from '../../lib/api';
@@ -27,10 +27,11 @@ export default function RecipeScreen() {
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.screen}>
       <Stack.Screen options={{ title: r.title }} />
+      {r.imageUrl ? <Image source={{ uri: r.imageUrl }} style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 14, backgroundColor: '#eee' }} accessibilityIgnoresInvertColors /> : null}
       <Text style={styles.title}>{r.title}</Text>
       {r.description ? <Text style={styles.body}>{r.description}</Text> : null}
       <Text style={styles.small}>
-        {[r.prepMinutes ? `${r.prepMinutes} min` : null, r.tags?.join(', '), r.source === 'seed' ? 'Starter recipe' : r.createdBy?.name ? `By ${r.createdBy.name}` : null].filter(Boolean).join(' · ')}
+        {[r.prepMinutes ? `${r.prepMinutes} min` : null, r.tags?.join(', '), r.source === 'seed' ? 'Starter recipe' : r.source === 'themealdb' ? 'From TheMealDB' : r.createdBy?.name ? `By ${r.createdBy.name}` : null].filter(Boolean).join(' · ')}
       </Text>
 
       {r.glutenCheck?.status === 'possible_contamination' ? (
@@ -59,6 +60,9 @@ export default function RecipeScreen() {
         </Card>
       ) : null}
 
+      {r.source === 'themealdb' && r.sourceUrl ? (
+        <Text style={[styles.small, { color: GREEN }]} onPress={() => Linking.openURL(r.sourceUrl)}>Recipe from TheMealDB · view original</Text>
+      ) : null}
       <Text style={[styles.small, { fontStyle: 'italic' }]}>Always check that packaged ingredients are labeled gluten-free.</Text>
       {r.canEdit ? <Button title="Delete recipe" variant="danger" icon="trash-outline" onPress={remove} /> : null}
     </ScrollView>
