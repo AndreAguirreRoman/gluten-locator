@@ -39,3 +39,9 @@ test('day is computed in Mountain Time', () => {
   // 2026-12-07 05:00 UTC is still Dec 6 in Denver
   assert.equal(today(new Date('2026-12-07T05:00:00Z')), '2026-12-06');
 });
+
+test('Google Places calls are capped per day', async () => {
+  const { takePlacesQuota, PLACES_GLOBAL } = await import('../src/services/quota.js');
+  for (let i = 0; i < PLACES_GLOBAL; i++) assert.equal(await takePlacesQuota(), true);
+  assert.equal(await takePlacesQuota(), false);
+});

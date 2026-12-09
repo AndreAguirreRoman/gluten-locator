@@ -62,7 +62,7 @@ export default function NewSightingScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
         <Text style={styles.title} numberOfLines={2}>{params.name || params.barcode}</Text>
 
         <Text style={styles.sectionTitle}>Which store?</Text>

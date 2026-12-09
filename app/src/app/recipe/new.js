@@ -48,7 +48,7 @@ export default function NewRecipeScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
         <Field label="Title" value={form.title} onChangeText={set('title')} placeholder="e.g. Chicken fried rice" />
         <Field label="Description (optional)" value={form.description} onChangeText={set('description')} multiline />
         <View style={styles.row}>

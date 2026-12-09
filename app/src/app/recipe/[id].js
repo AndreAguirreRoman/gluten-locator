@@ -25,7 +25,7 @@ export default function RecipeScreen() {
     ]);
 
   return (
-    <ScrollView contentContainerStyle={styles.screen}>
+    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.screen}>
       <Stack.Screen options={{ title: r.title }} />
       <Text style={styles.title}>{r.title}</Text>
       {r.description ? <Text style={styles.body}>{r.description}</Text> : null}

@@ -43,3 +43,12 @@ export async function labelQuotaLeft(userId) {
   const doc = await Usage.findById(`label:${today()}:${userId}`).lean();
   return Math.max(0, LABEL_PER_USER - (doc?.count ?? 0));
 }
+
+// Google Places calls (autocomplete + details). Google's free tier is ~10,000/month per SKU,
+// so a few hundred a day keeps the class version comfortably free.
+export const PLACES_GLOBAL = Number(process.env.PLACES_CALLS_PER_DAY) || 300;
+
+/** Reserves one Google Places call for today. Returns false when the daily cap is used up. */
+export async function takePlacesQuota() {
+  return (await take(`places:${today()}:all`, PLACES_GLOBAL)) !== null;
+}

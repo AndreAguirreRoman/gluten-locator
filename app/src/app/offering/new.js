@@ -53,7 +53,7 @@ export default function NewOfferingScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
         {storeName ? <Text style={styles.title}>{storeName}</Text> : null}
         <Text style={styles.small}>For food without a package or ingredient list — bakeries, restaurants, cafés. It will be shown as a customer report, not as verified gluten-free.</Text>
         <Field label="Item" value={name} onChangeText={setName} placeholder="e.g. GF cinnamon rolls" />

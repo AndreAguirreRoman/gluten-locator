@@ -71,6 +71,8 @@ export const deleteRecipe = (id) => api('DELETE', `/recipes/${id}`);
 export const listStores = (coords, q) => apiGet(`/stores${qs({ lat: coords?.latitude, lng: coords?.longitude, q })}`);
 export const getStore = (id) => apiGet(`/stores/${id}`);
 export const createStore = (data) => api('POST', '/stores', { body: data });
+export const searchStores = (q, coords, session) => apiGet(`/stores/search${qs({ q, lat: coords?.latitude, lng: coords?.longitude, session })}`);
+export const createStoreFromPlace = (data) => api('POST', '/stores/from-place', { body: data });
 export const reportSighting = (data) => api('POST', '/sightings', { body: data });
 
 // Bakery / restaurant items (customer reports)

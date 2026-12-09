@@ -16,7 +16,8 @@
     "batch:overrides": "node scripts/batch-overrides.js",
     "import": "node --max-old-space-size=3000 scripts/import-products.js",
     "seed:recipes": "node scripts/seed-recipes.js",
-    "smoke:api": "node scripts/api-smoke-test.js"
+    "smoke:api": "node scripts/api-smoke-test.js",
+    "db:stats": "node scripts/db-stats.js"
   },
   "engines": {
     "node": ">=20"

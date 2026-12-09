@@ -6,7 +6,17 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ headerTintColor: '#2E7D32', headerTitleStyle: { color: '#111' } }}>
+      <Stack
+        screenOptions={{
+          headerTintColor: '#2E7D32',
+          headerTitleStyle: { color: '#111' },
+          // Solid header so screen content starts below it (newer iOS draws see-through headers by default).
+          headerTransparent: false,
+          headerStyle: { backgroundColor: '#F7F7F7' },
+          headerShadowVisible: true,
+          contentStyle: { backgroundColor: '#fff' },
+        }}
+      >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="product/[barcode]" options={{ title: 'Result', presentation: 'modal' }} />
         <Stack.Screen name="login" options={{ title: 'Log in', presentation: 'modal' }} />

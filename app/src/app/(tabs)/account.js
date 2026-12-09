@@ -30,7 +30,7 @@ export default function AccountScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.screen}>
+    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.screen}>
       <Card>
         <Text style={styles.title}>{user.name}</Text>
         <Text style={styles.small}>{user.email}{user.homeCity ? ` · ${user.homeCity}` : ''}</Text>

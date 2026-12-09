@@ -39,7 +39,7 @@ export function parseIngredients(text = '') {
     .toLowerCase()
     .replace(/\bcontains\s*(\d+(\.\d+)?\s*%\s*)?(or less|less than \d+%?)?\s*(of)?\s*:?/g, ',') // "contains 2% or less of:"
     .split(/[,;:()[\]]|\.\s|\.$/)
-    .map((s) => s.replace(/\s+/g, ' ').replace(/^(and|or)\s+/, '').trim())
+    .map((s) => s.replace(/\s+/g, ' ').replace(/^[\s.,;:*]+|[\s.,;:*]+$/g, '').replace(/^(and|or)\s+/, '').trim())
     .filter((s) => s.length > 1);
 }
 

@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { Store, Sighting } from '../models/index.js';
 import { requireAuth } from '../lib/auth.js';
 import { httpError, toObjectId, cleanString, readPoint } from '../lib/http.js';
+import { autocomplete, placeDetails, placesEnabled } from '../services/places.js';
+import { takePlacesQuota } from '../services/quota.js';
 
 const router = Router();
 
@@ -26,6 +28,68 @@ router.get('/', async (req, res) => {
     : [{ $match: nameFilter }, { $sort: { name: 1 } }, { $limit: 50 }];
   const stores = await Store.aggregate([...pipeline, ...sightingCount]);
   res.json({ stores: stores.map(({ distanceM, ...s }) => ({ ...s, ...(distanceM !== undefined ? { distanceKm: +(distanceM / 1000).toFixed(2) } : {}) })) });
+});
+
+// GET /stores/search?q=&lat=&lng=&session=
+// Stores already in our database that match (closest first), then Google suggestions.
+router.get('/search', async (req, res) => {
+  const q = cleanString(req.query.q, 80) ?? '';
+  const point = readPoint(req.query);
+  if (q.length < 2) return res.json({ local: [], google: [], googleEnabled: placesEnabled() });
+
+  const nameFilter = { name: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' } };
+  const local = point
+    ? await Store.aggregate([
+        { $geoNear: { near: { type: 'Point', coordinates: point }, distanceField: 'distanceM', maxDistance: 50000, query: nameFilter, spherical: true } },
+        { $limit: 5 },
+      ]).then((rows) => rows.map(({ distanceM, ...s }) => ({ ...s, distanceKm: +(distanceM / 1000).toFixed(2) })))
+    : await Store.find(nameFilter).sort({ name: 1 }).limit(5).lean();
+
+  let google = [], googleError = null;
+  if (placesEnabled()) {
+    if (await takePlacesQuota()) {
+      try {
+        const [lng, lat] = point ?? [];
+        google = await autocomplete(q, { lat, lng, sessionToken: cleanString(req.query.session, 64) });
+        // Hide Google results that are already stores in our database.
+        const known = new Set(local.map((s) => s.googlePlaceId).filter(Boolean));
+        if (google.length) {
+          const linked = await Store.find({ googlePlaceId: { $in: google.map((g) => g.placeId) } }, { googlePlaceId: 1 }).lean();
+          linked.forEach((s) => known.add(s.googlePlaceId));
+        }
+        google = google.filter((g) => !known.has(g.placeId));
+      } catch (e) {
+        googleError = e.message;
+      }
+    } else {
+      googleError = 'Store search has reached its daily limit. You can still add the store manually.';
+    }
+  }
+  res.json({ local, google, googleEnabled: placesEnabled(), googleError });
+});
+
+// POST /stores/from-place { placeId, name, session }  (logged in)
+// Creates the store from a Google result, or returns the existing one if someone already added it.
+router.post('/from-place', requireAuth, async (req, res) => {
+  const placeId = cleanString(req.body?.placeId, 300);
+  const name = cleanString(req.body?.name, 100);
+  if (!placeId || !name) throw httpError(400, 'placeId and name are required');
+  const existing = await Store.findOne({ googlePlaceId: placeId });
+  if (existing) return res.json({ store: existing, existing: true });
+  if (!placesEnabled()) throw httpError(503, 'Store search is not configured on the server');
+  if (!(await takePlacesQuota())) throw httpError(429, 'Store search has reached its daily limit. Add the store manually.');
+
+  const place = await placeDetails(placeId, { sessionToken: cleanString(req.body.session, 64) });
+  try {
+    const store = await Store.create({
+      name, address: place.address, city: place.city, googlePlaceId: place.placeId || placeId,
+      location: { type: 'Point', coordinates: [place.lng, place.lat] }, createdBy: req.user.id,
+    });
+    res.status(201).json({ store });
+  } catch (e) {
+    if (e.code === 11000) return res.json({ store: await Store.findOne({ googlePlaceId: placeId }), existing: true }); // two people at once
+    throw e;
+  }
 });
 
 // POST /stores { name, address?, city?, lat, lng }  (logged in)

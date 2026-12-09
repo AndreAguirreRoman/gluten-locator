@@ -93,7 +93,7 @@ export default function ProductScreen() {
   const flagged = new Set((p.flaggedIngredients ?? []).map((f) => f.toLowerCase()));
 
   return (
-    <ScrollView contentContainerStyle={styles.screen}>
+    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.screen}>
       <VerdictBanner status={p.glutenStatus} />
 
       <View style={styles.header}>
@@ -115,9 +115,9 @@ export default function ProductScreen() {
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Ingredients</Text>
           <Text style={styles.body}>
-            {p.ingredients.map((ing, i) => (
+            {p.ingredients.map((raw) => raw.replace(/^[\s.,;:*]+|[\s.,;:*]+$/g, '')).filter(Boolean).map((ing, i, list) => (
               <Text key={i} style={flagged.has(ing.toLowerCase()) ? [styles.flagged, { color: v.color }] : null}>
-                {ing}{i < p.ingredients.length - 1 ? ', ' : ''}
+                {ing}{i < list.length - 1 ? ', ' : ''}
               </Text>
             ))}
           </Text>

@@ -28,7 +28,7 @@ export default function StoreScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.screen}>
+    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.screen}>
       <Stack.Screen options={{ title: store.name }} />
       <Text style={styles.title}>{store.name}</Text>
       {store.address || store.city ? <Text style={styles.small}>{[store.address, store.city].filter(Boolean).join(', ')}</Text> : null}

@@ -28,7 +28,7 @@ export default function LoginScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
         <Segmented options={[{ value: 'login', label: 'Log in' }, { value: 'register', label: 'Create account' }]} value={mode} onChange={setMode} />
         <Text style={styles.small}>An account lets you add recipes and tell others where you found gluten-free products.</Text>
         {mode === 'register' && <Field label="Name" value={form.name} onChangeText={set('name')} autoComplete="name" textContentType="name" />}
