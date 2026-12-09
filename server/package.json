@@ -18,7 +18,8 @@
     "seed:recipes": "node scripts/seed-recipes.js",
     "smoke:api": "node scripts/api-smoke-test.js",
     "db:stats": "node scripts/db-stats.js",
-    "import:recipes": "node scripts/import-mealdb.js"
+    "import:recipes": "node scripts/import-mealdb.js",
+    "refresh": "node scripts/refresh.js"
   },
   "engines": {
     "node": ">=20"

@@ -25,6 +25,7 @@ router.post('/', requireAuth, async (req, res) => {
   const sharedKitchen = ['yes', 'no', 'unknown'].includes(req.body?.sharedKitchen) ? req.body.sharedKitchen : 'unknown';
   if (!name) throw httpError(400, 'What is the item called?');
   if (!CLAIMS.includes(claim)) throw httpError(400, 'Say how you know it is gluten-free');
+  if (claim === 'certified') throw httpError(400, 'Only packaged products with a barcode can be certified. Pick how you know it is gluten-free (menu, staff, dedicated kitchen).');
   if (!(await Store.exists({ _id: storeId }))) throw httpError(404, 'Store not found');
 
   const existing = await Offering.findOne({ storeId, name: { $regex: `^${escape(name)}$`, $options: 'i' } });

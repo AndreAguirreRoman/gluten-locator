@@ -6,11 +6,20 @@ import { whereToBuy } from './sightings.js';
 import { requireAuth, optionalAuth } from '../lib/auth.js';
 import { recordScan } from '../services/scanHistory.js';
 import { httpError } from '../lib/http.js';
-import { readLabel, judgeLabel } from '../services/labelReader.js';
+import { readLabel, judgeLabel, readCertification } from '../services/labelReader.js';
 import { takeLabelQuota } from '../services/quota.js';
+import { certificationState, ingredientFingerprint, applyReport, NEEDS_PHOTO_REASON } from '../services/certification.js';
 
 const router = Router();
 const STALE_AFTER_MS = 30 * 24 * 60 * 60 * 1000; // re-check products after 30 days
+
+// Valid certification → badge. Expired / changed / reported → no badge, and the app asks for a new photo.
+function certificationFields(p) {
+  const c = certificationState(p);
+  if (c.status === 'valid') return { certification: { mark: c.mark, verifiedAt: c.verifiedAt, expiresAt: c.expiresAt, reports: c.reports } };
+  if (c.status === 'none') return { certification: null };
+  return { certification: null, certificationNeedsPhoto: { mark: c.mark, reason: NEEDS_PHOTO_REASON[c.status] } };
+}
 
 const toResponse = (p, cached) => ({
   barcode: p.barcode,
@@ -27,6 +36,7 @@ const toResponse = (p, cached) => ({
   imageUrl: p.imageUrl,
   dataSource: p.dataSource,
   glutenFreeClaim: p.glutenFreeClaim,
+  ...certificationFields(p),
   lastChecked: p.lastChecked,
   cached,
   disclaimer: 'A helper, not medical advice. Always double-check the package.',
@@ -83,6 +93,58 @@ router.post('/:barcode/label', requireAuth, async (req, res) => {
 });
 
 // GET /products/:barcode/stores  → where this product has been seen
+// POST /products/:barcode/certification { imageBase64, mediaType? }  (logged in)
+// Only barcoded products can be certified, and only with a photo that shows a third-party certification mark.
+// Certification is shown as a badge; it never overrides a gluten ingredient the rules or AI flagged.
+router.post('/:barcode/certification', requireAuth, async (req, res) => {
+  const raw = String(req.params.barcode).trim();
+  if (!/^\d{8,14}$/.test(raw)) throw httpError(400, 'Barcode must be 8–14 digits');
+  const barcode = normalizeBarcode(raw.length === 8 ? expandUpcE(raw) ?? raw : raw);
+  const image = typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64.replace(/^data:[^,]+,/, '') : '';
+  const mediaType = MEDIA_TYPES.includes(req.body?.mediaType) ? req.body.mediaType : 'image/jpeg';
+  if (image.length < 1000) throw httpError(400, 'Send a photo of the certification logo');
+  if (image.length > 7_000_000) throw httpError(413, 'Photo is too large. Try again a little closer.');
+
+  const product = await Product.findOne({ barcode });
+  if (!product) throw httpError(404, 'Scan the product first, then add the certification photo.');
+  if (certificationState(product.toObject()).status === 'valid') return res.json({ ...toResponse(product.toObject(), true), alreadyCertified: true });
+
+  const quota = await takeLabelQuota(req.user.id); // shares the daily label-photo allowance
+  let cert;
+  try {
+    cert = await readCertification(image, mediaType);
+  } catch (err) {
+    if (!err.status || err.status >= 500) await quota.refund();
+    throw err;
+  }
+  if (cert.barcodeDigits.length >= 8) {
+    const seen = normalizeBarcode(cert.barcodeDigits.length === 8 ? expandUpcE(cert.barcodeDigits) ?? cert.barcodeDigits : cert.barcodeDigits);
+    if (seen !== barcode) throw httpError(422, "The barcode in the photo doesn't match this product.", { details: { labelPhotosLeft: quota.left } });
+  }
+  if (!cert.certified) {
+    const msg = cert.textClaimOnly
+      ? 'The package says "gluten-free", but that\'s the maker\'s claim, not a certification logo. Nothing was changed.'
+      : "We couldn't see a gluten-free certification logo. Get the logo clearly in the photo and try again.";
+    throw httpError(422, msg, { details: { labelPhotosLeft: quota.left } });
+  }
+  product.certification = { mark: cert.mark || 'Certified gluten-free', verifiedAt: new Date(), verifiedBy: req.user.id, ingredientFingerprint: ingredientFingerprint(product.toObject()), reports: [] };
+  product.glutenFreeClaim = 'certified';
+  await product.save();
+  res.status(201).json({ ...toResponse(product.toObject(), true), labelPhotosLeft: quota.left });
+});
+
+// POST /products/:barcode/certification/report  (logged in) → "this certification is wrong"
+// Two reports remove the badge (one if it's the person who added it) until someone adds a new photo.
+router.post('/:barcode/certification/report', requireAuth, async (req, res) => {
+  const barcode = normalizeBarcode(String(req.params.barcode).trim());
+  const product = await Product.findOne({ barcode });
+  if (!product || certificationState(product.toObject()).status !== 'valid') throw httpError(404, 'This product has no certification to report.');
+  const result = applyReport(product.certification, req.user.id);
+  if (result !== 'already_reported') { product.markModified('certification'); await product.save(); }
+  const message = { already_reported: 'You already reported this.', reported: 'Thanks. If one more person reports it, the badge is removed until someone adds a new photo.', removed: 'Removed. The badge stays off until someone adds a new photo of the logo.' }[result];
+  res.json({ ...toResponse(product.toObject(), true), reportResult: result, message });
+});
+
 router.get('/:barcode/stores', whereToBuy);
 
 // GET /products/:barcode  → scan lookup

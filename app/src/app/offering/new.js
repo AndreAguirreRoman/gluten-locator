@@ -7,7 +7,6 @@ import { Button, Field, Chip, Empty, ErrorText, styles } from '../../components/
 
 const CLAIMS = [
   { value: 'dedicated_gf', label: 'Whole place is gluten-free' },
-  { value: 'certified', label: 'Certified gluten-free' },
   { value: 'menu_says', label: 'Menu says gluten-free' },
   { value: 'staff_said', label: 'Staff told me' },
 ];
@@ -18,6 +17,7 @@ const KITCHEN = [
 ];
 
 // "This bakery / restaurant makes something gluten-free" — for food with no barcode or ingredient list.
+// These are customer reports, so they can't be marked certified (only barcoded products can, with a logo photo).
 export default function NewOfferingScreen() {
   const { storeId, storeName } = useLocalSearchParams();
   const { user } = useAuth();

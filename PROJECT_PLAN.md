@@ -1,225 +1,92 @@
 # Gluten-Free Locator — Project Plan
 
-**CS 452 Final Project · Andre Aguirre**
+**CS 452 Final Project · Andre Aguirre** · *updated Dec 8, 2026 to match what was built*
 
 > An iPhone app that helps people who eat gluten-free answer three questions fast:
-> **"Can I eat this?"**, **"What can I make with what I have?"**, and **"Where can I buy it?"**
+> **"Can I eat this?"**, **"What can I make with what I have?"**, and **"Where can I get it?"**
 
 ---
 
 ## 1. Purpose & Goals
 
 ### Why
-My wife suffers from Hashimoto disease. This is a immunodeficiency disease that causes gluten intolerance. She constantly has to find replacements for her food, reading every label in the store aisle, figuring out a snack from what's in the pantry, or remembering which store carried those gluten-free cinnamon rolls. Gluten-Free Locator solves these issues.
+My wife has Hashimoto's disease and has to avoid gluten. She constantly has to find replacements for her food: reading every label in the store aisle, figuring out a snack from what's in the pantry, or remembering which store carried those gluten-free cinnamon rolls. Gluten-Free Locator solves these problems.
 
-### What it does
+### What it does (as built)
 
 | Feature | What the user does | What happens |
 |---|---|---|
-|  **Scan** | Points the camera at a product barcode | App looks up the product and shows **Gluten-free / Contains gluten / Unknown**, with the ingredients that caused the verdict |
-|  **Pantry** | Saves gluten-free foods they have at home | Builds a personal list of safe foods, that the user can update as being used. |
-|  **Recipe ideas** | Taps "Feeling Gluten-Free" | Generates a recipe from a database, user can provide their own recipes |
-|  **Store finder** | Reports "I saw this product at this store" | Other users can search a product and see which local stores carry it with a map-like service |
+| 📷 **Scan** | Points the camera at a barcode (or types it) | One of **four verdicts** — *Gluten-Free · Possible Gluten Contamination · Contains Gluten · Unknown* — with the flagged ingredients highlighted and the reasons |
+| 🏷️ **Label photo** | Product not found? Photographs the ingredient list | AI reads the label, the same checks run, and the product is saved for everyone |
+| 🎗️ **Certification** | Photographs a GFCO/NSF-style logo on a barcoded package | A "Certified gluten-free" badge (expires after 12 months or if ingredients change; "report wrong" removes it) |
+| 🍳 **Recipes** | Enters what's in the kitchen | Gluten-free recipes: *only what I have* (strict) or *close matches* (flexible). Starter recipes + TheMealDB recipes that pass our gluten checker + user-added |
+| 🔎 **Find food** | Searches "cinnamon rolls" | Nearby stores where people reported gluten-free cinnamon rolls: packaged products *and* bakery/restaurant items |
+| 🏪 **Stores** | Searches Google Places for the store, or adds it by hand | Collaborative map: "I saw this product here", bakery items with confirmations and concerns |
+| 🕘 **History** | Scans while logged in | Recent scans on the Account tab; shows if a verdict changed since |
 
-### Goals for the class
-- **Read & write data** in MongoDB across several related collections (users, products, pantry, recipes, stores, sightings)
-- **Use AI**  classify gluten risk from an ingredient list when a product has no clear label
-- Ship a working app on my phone through **Expo Go** by the end of class
-
-### Stretch goals (only if time allows)
-- Map view of nearby stores
-- Upvote / "still in stock" confirmations on store sightings
-- Photograph an ingredient label when the barcode isn't found (OCR → AI check)
-
-### How it fits together (user's view)
-
-```mermaid
-flowchart LR
-    A([In the store]) -->|scan barcode| B{Gluten-free?}
-    B -->|yes| C[Add to pantry]
-    B -->|no| D[Show the ingredients<br/>that contain gluten]
-    C --> E([At home])
-    E -->|"I'm hungry"| F[recipe from pantry]
-    C -->|"I saw it here"| G[Log store sighting]
-    G --> H([Others find where to buy it])
-```
+### Goals for the class — met
+- **Read & write data** in MongoDB across 8 related collections (users, products, scans, recipes, stores, sightings, offerings, usages) with unique, geospatial, multikey, text and TTL indexes and several aggregation pipelines (`$geoNear`, `$lookup`, `$group`, `$setIntersection`).
+- **Use AI:** Claude Haiku classified 153,375 ingredient lists offline (Message Batches, $9.02), reads label and logo photos live, and the prompt was evaluated on two 200-item test batches before the full run.
+- **Ship a working app** on my iPhone through Expo Go, with the API deployed on Render.
 
 ---
 
-## 2. Initial ERD
+## 2. Scope changes from the original plan (and why)
 
-MongoDB is document-based, so this ERD shows **collections** and the references between them (stored as `ObjectId` fields). A few things are embedded where they're always read together (e.g. a recipe's ingredient list).
+| Original plan (Nov 19) | Built (Dec 8) | Why |
+|---|---|---|
+| 3 verdicts | **4 verdicts** (added *Possible Contamination*) | Cross-contact and "may contain" warnings matter for celiac; it's the app's differentiator |
+| LLM checks each product at scan time | **Precomputed** with Claude Haiku Message Batches; LLM live only for photos | Scans are instant and free; $9 once instead of paying per scan |
+| Open Food Facts first | **USDA bulk file** first, OFF fallback | USDA has official ingredient lists for 434k U.S. products |
+| AI-generated recipes from a pantry | **Database recipes** (seeds + TheMealDB filtered by our checker + user recipes); pantry **cut** | Safer than generated recipes; the pantry wasn't in the pitch and the schedule was tight |
+| Local model on my GPU | Claude Haiku | Days of compute and setup vs. one hour and $9 |
+| Add a store by hand at my location | **Google Places search** first, manual fallback with auto-filled address | Faster and fewer duplicates; Apple Maps search needs a paid developer account |
+| — | Bakery/restaurant **offerings**, **Find food** search, **scan history**, **certification photos**, **UPC-E** support, **automated twice-a-year refresh** | Came up while testing with real products and thinking about how my wife would actually use it |
+
+---
+
+## 3. Data model
+
+Full ERD and indexes: [README → Data model](README.md#data-model-mongodb).
 
 ```mermaid
 erDiagram
-    USER ||--o{ PANTRY_ITEM : "keeps"
-    USER ||--o{ RECIPE : "generates"
+    USER ||--o{ SCAN : "history"
+    USER ||--o{ RECIPE : "creates"
     USER ||--o{ SIGHTING : "reports"
-    USER ||--o{ SCAN : "makes"
-    PRODUCT ||--o{ PANTRY_ITEM : "is in"
-    PRODUCT ||--o{ SIGHTING : "seen as"
+    USER ||--o{ OFFERING : "reports"
+    USER ||--o{ STORE : "adds"
     PRODUCT ||--o{ SCAN : "scanned as"
+    PRODUCT ||--o{ SIGHTING : "seen as"
     STORE ||--o{ SIGHTING : "carries"
-    RECIPE }o--o{ PANTRY_ITEM : "uses"
-
-    USER {
-        ObjectId _id
-        string name
-        string email
-        string passwordHash
-        string homeCity
-        date createdAt
-    }
-    PRODUCT {
-        ObjectId _id
-        string barcode "unique index"
-        string name
-        string brand
-        string[] ingredients
-        string glutenStatus "gf | contains | unknown"
-        string statusSource "label | ai | user"
-        string[] flaggedIngredients
-        string imageUrl
-        date lastUpdated
-    }
-    PANTRY_ITEM {
-        ObjectId _id
-        ObjectId userId
-        ObjectId productId
-        int quantity
-        date addedAt
-    }
-    RECIPE {
-        ObjectId _id
-        ObjectId userId
-        string title
-        object[] ingredients "embedded"
-        string[] steps
-        int prepMinutes
-        string aiModel
-        date createdAt
-    }
-    STORE {
-        ObjectId _id
-        string name
-        string address
-        string city
-        GeoJSON location "2dsphere index"
-    }
-    SIGHTING {
-        ObjectId _id
-        ObjectId productId
-        ObjectId storeId
-        ObjectId userId
-        float price
-        date seenAt
-    }
-    SCAN {
-        ObjectId _id
-        ObjectId userId
-        ObjectId productId
-        string barcode
-        date scannedAt
-    }
+    STORE ||--o{ OFFERING : "makes"
 ```
-
-**Key queries this has to support**
-- Look up a product by `barcode` (unique index) → fast scan results
-- "Which stores carry product X near me?" → `sightings` filtered by `productId`, joined to `stores` with `$lookup`, sorted by most recent `seenAt`
-- "What's in my pantry?" → `pantry_items` by `userId`, joined to `products`
-- Recipe history per user, newest first
 
 ---
 
-## 3. System Design
+## 4. Schedule
 
-> 📐 Full system design (security boundaries, scaling, costs): [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md)
+~1.5–5 hours per working day. Hours are tracked in [`hours.md`](hours.md).
 
-```mermaid
-flowchart TB
-    subgraph Phone["iPhone (Expo Go)"]
-        UI[React Native app<br/>Expo + expo-camera]
-    end
+**Original plan (Nov 19):** Nov 19–25 server, data and scanner; Nov 29–Dec 5 auth, pantry, AI, recipes, stores; Dec 6–10 testing, polish, docs, demo.
 
-    subgraph Server["Backend"]
-        API[Node.js + Express<br/>REST API]
-        AUTH[JWT auth]
-    end
+**What actually happened (revised Dec 3 after falling behind):**
 
-    subgraph Data["Data"]
-        DB[(MongoDB Atlas)]
-    end
-
-    subgraph External["External services"]
-        OFF[Open Food Facts API<br/>barcode → product + ingredients]
-        LLM[LLM API<br/>recipes + gluten check]
-    end
-
-    UI -->|HTTPS JSON requests| API
-    API --> AUTH
-    API <-->|Mongoose reads/writes| DB
-    API -->|barcode not cached| OFF
-    OFF -->|product data| API
-    API -->|pantry items / ingredient list| LLM
-    LLM -->|recipe JSON / gluten verdict| API
-    API -->|results| UI
-```
-
-**Scan flow, step by step**
-1. Phone camera reads the barcode → app sends `GET /products/:barcode`
-2. API checks MongoDB first (cache)
-3. If not found → fetch from Open Food Facts → save to `products`
-4. If the label doesn't clearly say gluten-free → send the ingredient list to the LLM → store verdict with `statusSource: "ai"`
-5. Return the verdict to the phone and log a `scan`
-
-**Main API routes (draft)**
-
-| Method | Route | Purpose |
-|---|---|---|
-| POST | `/auth/register`, `/auth/login` | Accounts |
-| GET | `/products/:barcode` | Scan lookup |
-| GET/POST/DELETE | `/pantry` | Manage pantry |
-| POST | `/recipes/generate` | AI recipe from pantry |
-| GET | `/recipes` | Recipe history |
-| GET | `/products/:id/stores` | Where to buy |
-| POST | `/sightings` | Report product at a store |
-
----
-
-## 4. Daily Goals (Nov 19 → end of class)
-
-~1.5–2.5 hours per working day. Hours are tracked in `hours.md`.
-
-| Date | Goal |
+| Date | Done |
 |---|---|
-| **Wed Nov 19** | Write this plan; set up repo structure (`/app`, `/server`), README, `hours.md` |
-| **Thu Nov 20** | MongoDB Atlas cluster + Express server running; Mongoose models for all 6 collections |
-| **Fri Nov 21** | Seed script with sample products & stores; barcode unique index; `GET /products/:barcode` reads from DB |
-| **Sat Nov 22** | Open Food Facts integration + caching new products into MongoDB |
-| **Mon Nov 24** | Expo app scaffold, tab navigation (Scan / Pantry / Recipes / Stores), camera barcode scanner working |
-| **Tue Nov 25** | Connect scanner → API → show verdict screen |
-| **Sat Nov 29** | Auth (register/login, JWT) on server + login screen in app |
-| **Mon Dec 1** | Pantry: add from scan result, list, delete (full CRUD) |
-| **Tue Dec 2** | AI #1: LLM gluten check for products with unclear labels |
-| **Wed Dec 3** | AI #2: recipe generation from pantry → save to `recipes`; recipe screen |
-| **Thu Dec 4** | Stores + sightings: report a sighting, `$lookup` query for "where to buy" |
-| **Fri Dec 5** | Store finder screen; sort by most recent / nearest |
-| **Sat Dec 6** | Bug-fix day; real-world test with my wife at the grocery store |
-| **Mon Dec 8** | UI polish, error states (no network, unknown barcode) |
-| **Tue Dec 9** | Final README with screenshots, ERD + diagrams updated to match what was built |
-| **Wed Dec 10** | Demo video / presentation prep, submit |
-
-*Dates to adjust once I confirm the exact final due date.*
-
----
-
-
-When a product **contains gluten**, the verdict screen turns red and lists the flagged ingredients (e.g. *wheat flour, barley malt*).
+| Nov 18–19 | Idea, research (Open Food Facts, Expo Go), design docs, repo |
+| Nov 23, 26 | Explored product data and AI model options |
+| Dec 2 | Research (BYU grant) |
+| **Dec 3** | Revised plan and scope · Atlas + Express + models · barcode lookup (USDA → OFF → cache) · gluten rules engine + tests · USDA bulk analysis (433,947 products) · Haiku batch pipeline, two prompt test batches, full batch submitted · Expo app with scanner and verdict screen |
+| Dec 4–7 | Batch results collected and imported (153,375 verdicts, $9.02) · auth, recipes, stores, sightings, bakery items, label photos |
+| **Dec 8** | iPhone testing and fixes · Google Places store search · UPC-E barcodes · TheMealDB recipe import · scan history · **deployed the API on Render** · Find food search · certification photos with expiry and reports · automated USDA refresh · docs updated |
+| Dec 9 | Campus test (hotspot / tunnel) · grocery-store test with my wife · bug fixes |
+| Dec 10 | README screenshots · demo video · submit |
 
 ---
 
 ## Tech Stack Summary
-- **Frontend:** React Native (Expo, run in Expo Go on iPhone), `expo-camera` for barcode scanning
-- **Backend:** Node.js + Express, Mongoose, JWT
-- **Database:** MongoDB Atlas
-- **External:** Open Food Facts API (product data), LLM API (recipes + gluten classification)
+- **App:** React Native (Expo SDK 58, Expo Router) in Expo Go — `expo-camera`, `expo-location`, `expo-image-picker`, `react-native-maps`
+- **API:** Node.js 22, Express 5, Mongoose, JWT (scrypt passwords), hosted on **Render**
+- **Database:** MongoDB Atlas (M0)
+- **External:** USDA FoodData Central, Open Food Facts, Claude Haiku 5.5 (Anthropic API, Message Batches), Google Places API (New), TheMealDB

@@ -52,6 +52,9 @@ const qs = (params) => {
 export const getProduct = (barcode) => apiGet(`/products/${encodeURIComponent(barcode)}`);
 export const addLabelPhoto = (barcode, imageBase64, mediaType = 'image/jpeg') =>
   api('POST', `/products/${encodeURIComponent(barcode)}/label`, { body: { imageBase64, mediaType }, timeoutMs: 60000 });
+export const addCertificationPhoto = (barcode, imageBase64, mediaType = 'image/jpeg') =>
+  api('POST', `/products/${encodeURIComponent(barcode)}/certification`, { body: { imageBase64, mediaType }, timeoutMs: 60000 });
+export const reportCertification = (barcode) => api('POST', `/products/${encodeURIComponent(barcode)}/certification/report`);
 export const getWhereToBuy = (barcode, coords) => apiGet(`/products/${encodeURIComponent(barcode)}/stores${qs({ lat: coords?.latitude, lng: coords?.longitude })}`);
 
 // Scan history (logged-in users)
@@ -79,6 +82,9 @@ export const createStore = (data) => api('POST', '/stores', { body: data });
 export const searchStores = (q, coords, session) => apiGet(`/stores/search${qs({ q, lat: coords?.latitude, lng: coords?.longitude, session })}`);
 export const createStoreFromPlace = (data) => api('POST', '/stores/from-place', { body: data });
 export const reportSighting = (data) => api('POST', '/sightings', { body: data });
+
+// "Where can I get gluten-free X?" across community reports
+export const searchFinds = (q, coords) => apiGet(`/finds${qs({ q, lat: coords?.latitude, lng: coords?.longitude })}`);
 
 // Bakery / restaurant items (customer reports)
 export const listOfferings = (storeId) => apiGet(`/offerings${qs({ storeId })}`);

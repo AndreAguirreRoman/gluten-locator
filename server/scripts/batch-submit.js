@@ -37,7 +37,7 @@ for (const [i, chunk] of chunks.entries()) {
   if (alreadySent.has(part)) continue;
   try {
     const batch = await client.messages.batches.create({ requests: chunk });
-    log.push({ id: batch.id, queue: path.basename(file), part, requests: chunk.length, createdAt: batch.created_at, status: batch.processing_status });
+    log.push({ id: batch.id, queue: path.basename(file), part, totalParts: chunks.length, requests: chunk.length, createdAt: batch.created_at, status: batch.processing_status });
     fs.writeFileSync(logFile, JSON.stringify(log, null, 2));
     console.log(`  submitted part ${part}: ${batch.id} (${chunk.length.toLocaleString()} requests)`);
   } catch (err) {

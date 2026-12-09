@@ -7,6 +7,7 @@ import { useAuth, ensureLoggedIn } from '../../lib/auth';
 import { useCurrentLocation, formatKm } from '../../lib/location';
 import { Field, Card, Empty, ErrorText, Button, Segmented, styles, GREEN } from '../../components/ui';
 import StoresMap from '../../components/StoresMap';
+import FindFood from '../../components/FindFood';
 
 export default function StoresScreen() {
   const { user } = useAuth();
@@ -14,6 +15,7 @@ export default function StoresScreen() {
   const [q, setQ] = useState('');
   const [state, setState] = useState({ loading: true, stores: [] });
   const [view, setView] = useState('list');
+  const [mode, setMode] = useState('find'); // 'find' = search gluten-free food, 'stores' = browse stores
 
   // `center` lets the map search around wherever it was moved to; defaults to the phone's location.
   const load = useCallback((query, center) => {
@@ -28,8 +30,15 @@ export default function StoresScreen() {
     load(q);
   }, [load, loc.loading])); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const modeSwitch = (
+    <Segmented options={[{ value: 'find', label: 'Find food' }, { value: 'stores', label: 'Stores' }]} value={mode} onChange={setMode} />
+  );
+
+  if (mode === 'find') return <FindFood coords={loc.coords} header={modeSwitch} />;
+
   const header = (
     <View style={{ gap: 12, marginBottom: 6 }}>
+      {modeSwitch}
       <View style={styles.row}>
         <View style={{ flex: 1 }}>
           <Field value={q} onChangeText={setQ} placeholder="Search stores" returnKeyType="search" onSubmitEditing={() => load(q)} />

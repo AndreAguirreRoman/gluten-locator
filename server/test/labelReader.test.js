@@ -51,3 +51,19 @@ test('Anthropic failures become a 502 the app can show', async () => {
   await assert.rejects(readLabel('AAAA'), (e) => e.status === 502 && /unavailable/.test(e.message));
   console.error = orig;
 });
+
+test('certification: a real mark is accepted, a "gluten-free" text claim is not', async () => {
+  const { readCertification } = await import('../src/services/labelReader.js');
+  const answer = (input) => _setClient({ messages: { create: async (params) => {
+    assert.equal(params.tool_choice.name, 'record_certification');
+    assert.match(params.system, /NOT certification/);
+    return { content: [{ type: 'tool_use', name: 'record_certification', input }] };
+  } } });
+  answer({ certified: true, mark: 'GFCO Certified Gluten-Free', textClaimOnly: false, barcodeDigits: '0 16000 27528 7' });
+  const yes = await readCertification('x'.repeat(2000));
+  assert.deepEqual(yes, { certified: true, mark: 'GFCO Certified Gluten-Free', textClaimOnly: false, barcodeDigits: '016000275287' });
+  answer({ certified: 'yes', mark: '', textClaimOnly: true, barcodeDigits: '' });
+  const no = await readCertification('x'.repeat(2000));
+  assert.equal(no.certified, false); // only a literal true counts
+  assert.equal(no.textClaimOnly, true);
+});

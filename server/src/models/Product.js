@@ -28,6 +28,14 @@ const productSchema = new mongoose.Schema(
     dataSource: { type: String, enum: ['usda', 'usda_bulk', 'off', 'user'] },
     addedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, // who added it from a label photo
     glutenFreeClaim: { type: String, enum: ['certified', 'labeled', 'none'] }, // what the package itself says
+    certification: {                            // a third-party GF certification mark, confirmed from a package photo
+      mark: { type: String },                   // e.g. "GFCO Certified Gluten-Free"
+      verifiedAt: { type: Date },
+      verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      ingredientFingerprint: { type: String },  // ingredient list at the time; a change means "needs a new photo"
+      reports: [{ userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, at: { type: Date }, _id: false }],
+      removedAt: { type: Date },                // set when reported wrong (see services/certification.js)
+    },
     imageUrl: { type: String },
     lastChecked: { type: Date, default: Date.now }, // re-check after 30 days
   },

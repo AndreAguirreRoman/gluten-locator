@@ -3,7 +3,7 @@
 //   disputed (orange)         → someone reported shared equipment, a reaction, or that it's gone
 const CLAIM_TEXT = {
   dedicated_gf: 'Reported as a dedicated gluten-free kitchen',
-  certified: 'Reported as certified gluten-free',
+  certified: 'Reported as certified (not verified)', // older reports only: new ones can't pick this
   menu_says: 'Menu says gluten-free',
   staff_said: 'Staff said it is gluten-free',
 };
@@ -31,7 +31,7 @@ export function offeringStatus(o, now = Date.now()) {
     concernCount: concerns.length,
     lastConfirmed: new Date(lastConfirmed),
     // Rank: dedicated/certified first, then most confirmations; disputed items last.
-    rank: (concerns.length ? 0 : 1000) + (['dedicated_gf', 'certified'].includes(o.claim) ? 100 : 0) + Math.min(confirmations.length, 99),
+    rank: (concerns.length ? 0 : 1000) + (o.claim === 'dedicated_gf' ? 100 : 0) + Math.min(confirmations.length, 99),
   };
 }
 

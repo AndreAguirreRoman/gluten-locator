@@ -3,6 +3,7 @@ import { View, Text, ScrollView, ActivityIndicator, Pressable, StyleSheet, Image
 import { useLocalSearchParams, router, useFocusEffect } from 'expo-router';
 import VerdictBanner from '../../components/VerdictBanner';
 import LabelPhotoButton from '../../components/LabelPhotoButton';
+import { CertificationBadge, CertificationButton, CertificationNeedsPhoto } from '../../components/Certification';
 import { getProduct, getWhereToBuy } from '../../lib/api';
 import { verdictFor } from '../../lib/verdicts';
 import { useAuth, ensureLoggedIn } from '../../lib/auth';
@@ -105,6 +106,9 @@ export default function ProductScreen() {
         </View>
       </View>
 
+      {p.certification ? <CertificationBadge barcode={p.barcode} certification={p.certification} onChange={(product) => setState({ product })} /> : null}
+      {!p.certification && p.certificationNeedsPhoto ? <CertificationNeedsPhoto info={p.certificationNeedsPhoto} /> : null}
+
       <View style={[styles.card, { backgroundColor: v.bg }]}>
         <Text style={styles.cardTitle}>Why</Text>
         {(p.reasons ?? []).map((r, i) => <Text key={i} style={styles.body}>• {r}</Text>)}
@@ -126,6 +130,10 @@ export default function ProductScreen() {
 
       {p.glutenStatus === 'unknown' && !p.ingredientsText && !p.ingredients?.length ? (
         <LabelPhotoButton barcode={p.barcode} onDone={(product) => setState({ product })} />
+      ) : null}
+
+      {!p.certification && (p.ingredients?.length || p.ingredientsText) ? (
+        <CertificationButton barcode={p.barcode} onDone={(product) => setState({ product })} />
       ) : null}
 
       <WhereToBuy product={p} />
