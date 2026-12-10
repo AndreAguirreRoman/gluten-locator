@@ -13,7 +13,7 @@ An iPhone app (Expo) that answers three questions for people who eat gluten-free
 | 🥐 | **Bakeries & restaurants** | Customers report unpackaged gluten-free items (blue: *not verified*, can't be "certified"); others confirm or push back (shared fryer, reaction), which turns it orange |
 | 🕘 | **What did I scan?** | Scan history on the Account tab, with a note when a verdict changed since |
 
-CS 452 final project · Andre Aguirre. Plan and scope changes: [PROJECT_PLAN.md](PROJECT_PLAN.md) · Security, scaling and costs: [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md) · Hours: [hours.md](hours.md).
+CS 452 final project · Andre Aguirre. **📄 [Final report](FINAL_REPORT.md)** · Plan and scope changes: [PROJECT_PLAN.md](PROJECT_PLAN.md) · Security, scaling and costs: [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md) · Hours: [hours.md](hours.md).
 
 **Live API:** `https://gluten-locator-api.onrender.com` (free tier: the first request after 15 idle minutes takes ~1 minute).
 
