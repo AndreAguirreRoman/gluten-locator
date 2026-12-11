@@ -1,6 +1,6 @@
 
 
-https://github.com/user-attachments/assets/5e5f66bf-4e29-4506-ae97-97b90f690448
+
 
 # Gluten-Free Locator — Final Report
 
@@ -63,7 +63,7 @@ Full ERD with fields and indexes: [README → Data model](README.md#data-model-m
 
 <video src="project.mp4" controls width="320"></video>
 
-
+https://github.com/user-attachments/assets/5e5f66bf-4e29-4506-ae97-97b90f690448
 
 ---
 
