@@ -1,3 +1,7 @@
+
+
+https://github.com/user-attachments/assets/5e5f66bf-4e29-4506-ae97-97b90f690448
+
 # Gluten-Free Locator — Final Report
 
 **CS 452 Final Project · Andre Aguirre**
