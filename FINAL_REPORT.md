@@ -55,6 +55,7 @@ Full ERD with fields and indexes: [README → Data model](README.md#data-model-m
 
 ## Demo video
 
+[Click to see the video](/project.mp4)
 
 <video src="project.mp4" controls width="320"></video>
 
