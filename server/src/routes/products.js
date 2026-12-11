@@ -66,7 +66,8 @@ router.post('/:barcode/label', requireAuth, async (req, res) => {
   try {
     label = await readLabel(image, mediaType);
     if (!label.readable) {
-      throw httpError(422, "Couldn't read the whole ingredient list. Get closer, avoid glare, and fit the full list in the photo.", { details: { labelPhotosLeft: quota.left } });
+      const why = label.problem ? ` (${label.problem.replace(/\.$/, '')})` : '';
+      throw httpError(422, `Couldn't read the whole ingredient list${why}. Get closer, avoid glare, and fit the full list in the photo.`, { details: { labelPhotosLeft: quota.left } });
     }
     verdict = await judgeLabel(label);
   } catch (err) {
