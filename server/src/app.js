@@ -13,7 +13,7 @@ import findsRouter from './routes/finds.js';
 const app = express();
 app.use(cors());
 // Label photos are big (base64 JPEG); every other route keeps the small limit.
-app.use('/products/:barcode/label', express.json({ limit: '8mb' }));
+app.use(['/products/:barcode/label', '/products/:barcode/certification'], express.json({ limit: '8mb' }));
 app.use(express.json({ limit: '100kb' }));
 
 app.get('/health', (req, res) => {
